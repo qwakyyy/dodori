@@ -3,7 +3,7 @@ import { addUse, db, saveMyExample } from './db.js'
 import { formatDate } from './format.js'
 import { GRADUATE_DAYS, STAGES, stageOf, usedDays } from './stages.js'
 
-export default function Practice({ words }) {
+export default function Practice({ words, onEdit }) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
@@ -84,6 +84,7 @@ export default function Practice({ words }) {
                       <button type="submit">{stage === 'collected' ? '예문 저장' : '실제로 써봤어요'}</button>
                     </form>
                   )}
+                  <button className="quiet" aria-label={`${w.word} 수정`} onClick={() => onEdit(w)}>수정</button>
                 </details>
               </li>
             ))}

@@ -32,6 +32,19 @@ export function addUse(id, text) {
   return updateWord(id, (w) => { w.uses = [...(w.uses ?? []), { text, at: Date.now() }] })
 }
 
+// 잊혀가던 단어를 떠올려낸 때. 망각 곡선이 여기서 다시 시작한다.
+export function addRecall(id) {
+  return updateWord(id, (w) => { w.recalls = [...(w.recalls ?? []), Date.now()] })
+}
+
+// uses: 써본 기록의 { [at]: 고친 내용 }. 내용을 비운 기록은 지운다.
+export function editWord(id, { uses, ...fields }) {
+  return updateWord(id, (w) => {
+    Object.assign(w, fields)
+    w.uses = (w.uses ?? []).map((u) => ({ ...u, text: uses[u.at] ?? u.text })).filter((u) => u.text)
+  })
+}
+
 async function updateWord(id, change) {
   const count = await db.words.where('id').equals(id).modify((w) => {
     change(w)

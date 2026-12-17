@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { addWord, deleteWord } from './db.js'
 import { lookup } from './dict.js'
-import { formatDate } from './format.js'
+import { formatDate, readForm } from './format.js'
 import { STAGES, stageOf } from './stages.js'
 
 const EMPTY = { meaning: '', pos: '', senseId: null }
 
-export default function Collect({ words }) {
+export default function Collect({ words, onEdit }) {
   const [error, setError] = useState('')
   const [word, setWord] = useState('')
   // senseId가 있으면 사전에서 고른 그대로, 없으면 직접 쓰거나 고친 뜻이다.
@@ -57,9 +57,7 @@ export default function Collect({ words }) {
   async function handleSubmit(e) {
     e.preventDefault()
     const form = e.currentTarget
-    const fields = Object.fromEntries(
-      [...new FormData(form)].map(([name, value]) => [name, value.trim()]),
-    )
+    const fields = readForm(form)
     // required는 공백만 입력한 경우를 통과시킨다.
     if (!fields.word || !fields.meaning) {
       setError('단어와 뜻을 적어주세요.')
@@ -155,7 +153,8 @@ export default function Collect({ words }) {
               <div className="row">
                 <h3><span role="img" aria-label={`${STAGES[stageOf(w)].name} 단계`}>{STAGES[stageOf(w)].icon}</span> {w.word}</h3>
                 <time dateTime={new Date(w.createdAt).toISOString()}>{formatDate(w.createdAt)}</time>
-                <button className="delete" aria-label={`${w.word} 삭제`} onClick={() => handleDelete(w)}>
+                <button className="quiet" aria-label={`${w.word} 수정`} onClick={() => onEdit(w)}>수정</button>
+                <button className="quiet danger" aria-label={`${w.word} 삭제`} onClick={() => handleDelete(w)}>
                   삭제
                 </button>
               </div>

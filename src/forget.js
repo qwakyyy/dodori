@@ -1,0 +1,138 @@
+// 단어는 마지막으로 만난 뒤 에빙하우스 망각 곡선을 따라 자모가 하나씩 지워진다.
+const DAY = 24 * 60 * 60 * 1000
+// ponytail: 처음 만난 단어가 버티는 날 수. 너무 빨리(늦게) 지워지면 이 값만 고친다.
+export const STABILITY_DAYS = 2
+
+const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ']
+const JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ']
+const JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ']
+// 겹모음과 겹받침은 따로 지워진다. 짢 → 짠
+const SPLIT = {
+  ㅘ: 'ㅗㅏ', ㅙ: 'ㅗㅐ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅞ: 'ㅜㅔ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ',
+  ㄳ: 'ㄱㅅ', ㄵ: 'ㄴㅈ', ㄶ: 'ㄴㅎ', ㄺ: 'ㄹㄱ', ㄻ: 'ㄹㅁ', ㄼ: 'ㄹㅂ', ㄽ: 'ㄹㅅ', ㄾ: 'ㄹㅌ', ㄿ: 'ㄹㅍ', ㅀ: 'ㄹㅎ', ㅄ: 'ㅂㅅ',
+}
+const JOIN = Object.fromEntries(Object.entries(SPLIT).map(([whole, parts]) => [parts, whole]))
+
+// ponytail: 띄어쓰기는 칸을 차지하지 않게 뺀다. '눈을 감다' → '눈을감다'
+export const lettersOf = (word) => [...word.word.replace(/\s/g, '')]
+
+// 한 글자를 지워질 수 있는 조각으로 나눈다. 한글이 아니면 통째로 한 조각.
+export function jamoOf(ch) {
+  const code = ch.charCodeAt(0) - 0xac00
+  if (code < 0 || code >= 11172) return [{ slot: 'cho', ch }]
+  const slots = { cho: CHO[Math.floor(code / 588)], jung: JUNG[Math.floor(code / 28) % 21], jong: JONG[code % 28] }
+  return Object.entries(slots).flatMap(([slot, j]) => [...(SPLIT[j] ?? j)].map((ch) => ({ slot, ch })))
+}
+
+// 남은 조각으로 글자를 만든다. 한 글자로 합칠 수 없으면 { cho, jung, jong } 자리별 자모를 돌려준다.
+export function compose(jamo) {
+  const slot = (name) => {
+    const parts = jamo.filter((j) => j.slot === name).map((j) => j.ch).join('')
+    return JOIN[parts] ?? parts
+  }
+  const [cho, jung, jong] = [slot('cho'), slot('jung'), slot('jong')]
+  if (CHO.includes(cho) && JUNG.includes(jung)) {
+    return String.fromCharCode(0xac00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(jung)) * 28 + JONG.indexOf(jong))
+  }
+  return { cho, jung, jong }
+}
+
+// 단어를 만난 때: 모은 날, 실제로 써본 날, 잊혀가다 떠올려낸 날.
+const contactsOf = (word) => [word.createdAt, ...(word.uses ?? []).map((u) => u.at), ...(word.recalls ?? [])]
+
+// 남아 있는 기억(0~1). 서로 다른 날 만날 때마다 기억이 두 배 오래 버틴다.
+export function retention(word, now = Date.now()) {
+  const contacts = contactsOf(word)
+  const days = new Set(contacts.map((at) => new Date(at).toDateString())).size
+  const elapsed = Math.max(0, now - Math.max(...contacts)) / DAY
+  return Math.exp(-elapsed / (STABILITY_DAYS * 2 ** (days - 1)))
+}
+
+function seeded(text) {
+  let seed = 0
+  for (const ch of text) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647
+  seed ||= 1
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647
+}
+
+// 글자마다 남은 조각 번호(jamoOf 순서)의 Set. 지워지는 순서는 랜덤이지만
+// 마지막으로 만난 때를 시드로 써서 새로고침해도 같고, 다시 떠올릴 때마다 새로 섞인다.
+export function fade(word, now = Date.now()) {
+  const letters = lettersOf(word)
+  const pieces = letters.flatMap((ch, i) => jamoOf(ch).map((_, n) => [i, n]))
+  const random = seeded(`${word.id}:${Math.max(...contactsOf(word))}`)
+  for (let i = pieces.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[pieces[i], pieces[j]] = [pieces[j], pieces[i]]
+  }
+  const left = retention(word, now)
+  const kept = letters.map(() => new Set())
+  for (const [i, n] of pieces.slice(Math.round(pieces.length * (1 - left)))) kept[i].add(n)
+  return { kept, retention: left }
+}
+
+// 단어를 주어진 순서대로 점 격자에 십자말풀이처럼 놓는다. 같은 목록이면 언제나 같은 자리다.
+// 동사·형용사는 다 '다'로 끝나서, 끝의 '다'로는 엇갈리지 않는다.
+export function layout(words) {
+  const cells = new Map() // 'x,y' → { x, y, ch, h, v, open, refs: [[단어 번호, 글자 번호]] }
+  const placed = []
+  const at = (x, y) => cells.get(`${x},${y}`)
+
+  for (const word of words) {
+    const letters = lettersOf(word)
+    if (!letters.length) continue
+    const open = (i) => !(i === letters.length - 1 && letters[i] === '다')
+
+    // 놓을 수 있으면 엇갈리는 칸 수, 없으면 -1
+    function fits(x, y, dir) {
+      const [dx, dy] = dir === 'h' ? [1, 0] : [0, 1]
+      if (at(x - dx, y - dy) || at(x + letters.length * dx, y + letters.length * dy)) return -1
+      let crosses = 0
+      for (let i = 0; i < letters.length; i++) {
+        const [cx, cy] = [x + i * dx, y + i * dy]
+        const cell = at(cx, cy)
+        if (cell) {
+          if (cell.ch !== letters[i] || !cell.open || cell[dir] || !open(i)) return -1
+          crosses++
+        } else if (at(cx + dy, cy + dx) || at(cx - dy, cy - dx)) {
+          return -1
+        }
+      }
+      return crosses
+    }
+
+    let best = null
+    for (const cell of cells.values()) {
+      if (!cell.open) continue
+      const dir = cell.h ? 'v' : 'h'
+      letters.forEach((ch, i) => {
+        if (ch !== cell.ch) return
+        const [x, y] = dir === 'h' ? [cell.x - i, cell.y] : [cell.x, cell.y - i]
+        const crosses = fits(x, y, dir)
+        if (crosses < 1) return
+        // 많이 엇갈리고 가운데에 가까운 자리
+        const spread = letters.reduce((sum, _, k) => sum + (dir === 'h' ? (x + k) ** 2 + y ** 2 : x ** 2 + (y + k) ** 2), 0)
+        const score = crosses * 1e9 - spread
+        if (!best || score > best.score) best = { x, y, dir, score }
+      })
+    }
+    if (!best) {
+      // 엇갈릴 곳이 없으면 맨 아래에 한 줄 띄우고 따로 놓는다.
+      const ys = [...cells.values()].map((c) => c.y)
+      const xs = [...cells.values()].map((c) => c.x)
+      best = cells.size ? { x: Math.min(...xs), y: Math.max(...ys) + 2, dir: 'h' } : { x: 0, y: 0, dir: 'h' }
+    }
+
+    const { x, y, dir } = best
+    const index = placed.push({ word, letters, x, y, dir }) - 1
+    letters.forEach((ch, i) => {
+      const [cx, cy] = dir === 'h' ? [x + i, y] : [x, y + i]
+      const key = `${cx},${cy}`
+      const cell = cells.get(key) ?? { x: cx, y: cy, ch, h: false, v: false, open: open(i), refs: [] }
+      cell[dir] = true
+      cell.refs.push([index, i])
+      cells.set(key, cell)
+    })
+  }
+  return { placed, cells }
+}
