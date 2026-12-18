@@ -122,7 +122,7 @@ export function layout(words) {
     if (!best) {
       // 엇갈릴 곳이 없으면 따로 놓는다. 단어들이 화면 비율의 직사각형으로 모이도록
       // 테두리를 가장 덜 키우는 빈자리를 고르고, 같으면 위·왼쪽의 빈틈부터 채운다.
-      // 둘레 한 칸을 비워 두어서, 나중에 오는 단어가 세로로 엇갈릴 수 있다.
+      // 위아래로 두 칸씩 비워 두어서, 나중에 오는 단어가 세로로 엇갈릴 수 있다.
       best = { x: 0, y: 0, dir: 'h' }
       if (cells.size) {
         const n = letters.length
@@ -130,14 +130,15 @@ export function layout(words) {
         const [xs, ys] = [all.map((c) => c.x), all.map((c) => c.y)]
         const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
         const clear = (x, y) => {
-          for (let cy = y - 1; cy <= y + 1; cy++) for (let cx = x - 1; cx <= x + n; cx++) if (at(cx, cy)) return false
+          for (let cy = y - 2; cy <= y + 2; cy++) for (let cx = x - 1; cx <= x + n; cx++) if (at(cx, cy)) return false
           return true
         }
         let size = Infinity
-        for (let y = y0 - 2; y <= y1 + 2; y++) {
-          for (let x = x0 - n - 1; x <= x1 + 2; x++) {
-            const w = Math.max(x1, x + n - 1) - Math.min(x0, x) + 1
-            const h = Math.max(y1, y) - Math.min(y0, y) + 1
+        // 위·왼쪽으로는 넓히지 않는다. 넓히면 같은 크기끼리 위·왼쪽이 먼저 골려서 대각선으로 번진다.
+        for (let y = y0; y <= y1 + 3; y++) {
+          for (let x = x0; x <= x1 + 2; x++) {
+            const w = Math.max(x1, x + n - 1) - x0 + 1
+            const h = Math.max(y1, y) - y0 + 1
             const s = Math.max(w, h * ASPECT)
             if (s < size && clear(x, y)) [size, best] = [s, { x, y, dir: 'h' }]
           }

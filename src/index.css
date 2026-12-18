@@ -117,11 +117,6 @@ dialog fieldset input { width: 100%; height: auto; margin: .25rem 0 0; }
 .actions { display: flex; gap: .5rem; }
 .actions [type='submit'] { flex: 1; }
 
-.jar { text-align: center; }
-.jar canvas { display: block; width: 100%; max-width: 27.5rem; height: auto; margin: 0 auto; touch-action: none; cursor: grab; }
-.jar canvas:active { cursor: grabbing; }
-.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1rem; margin-top: 1rem; font-size: .875rem; }
-.legend i { display: inline-block; width: .875rem; height: .875rem; margin-right: .375rem; border-radius: 50%; vertical-align: -.125rem; }
 
 /* 기억 격자: 점 격자가 화면 전체를 덮고, 탭만 그 위에 뜬다. */
 body:has(.grid) { overflow: hidden; }

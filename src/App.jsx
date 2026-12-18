@@ -4,7 +4,6 @@ import { listWords } from './db.js'
 import Collect from './Collect.jsx'
 import EditDialog from './EditDialog.jsx'
 import Grid from './Grid.jsx'
-import Jar from './Jar.jsx'
 import Practice from './Practice.jsx'
 
 // 라이트/다크를 바꾸고 기억한다. 캔버스는 'themechange'를 듣고 다시 그린다.
@@ -29,7 +28,7 @@ function ThemeButton() {
   )
 }
 
-const TABS = { '#collect': '단어 모으기', '#practice': '써보기', '#jar': '단어 병', '#grid': '기억 격자' }
+const TABS = { '#collect': '단어 모으기', '#practice': '써보기', '#grid': '기억 격자' }
 
 // 탭을 주소(#)에 두면 새로고침과 뒤로 가기가 그대로 동작한다.
 function subscribe(onChange) {
@@ -60,7 +59,6 @@ export default function App() {
       {/* 탭을 옮겨도 쓰던 내용이 남도록 숨기기만 한다. */}
       <div hidden={tab !== '#collect'}><Collect words={words} onEdit={setEditing} /></div>
       <div hidden={tab !== '#practice'}><Practice words={words} onEdit={setEditing} /></div>
-      {tab === '#jar' && words && <Jar words={words} />}
       {tab === '#grid' && words && <Grid words={words} />}
 
       {editing && <EditDialog word={editing} onClose={() => setEditing(null)} />}
