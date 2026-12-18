@@ -5,6 +5,7 @@ import { signOut, supabase, sync } from './sync.js'
 export default function Account({ words }) {
   const [user, setUser] = useState(null)
   const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
   const timer = useRef(0)
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function Account({ words }) {
   }
 
   async function handleSignOut() {
+    setBusy(true)
     try {
       await signOut()
       setStatus('')
@@ -39,6 +41,7 @@ export default function Account({ words }) {
       console.error(err)
       setStatus('단어를 올리지 못해서 로그아웃하지 않았어요. 다시 시도해주세요.')
     }
+    setBusy(false)
   }
 
   return (
@@ -46,7 +49,7 @@ export default function Account({ words }) {
       {user ? (
         <p>
           {user.email}
-          <button type="button" className="quiet" onClick={handleSignOut}>로그아웃</button>
+          <button type="button" className="quiet" onClick={handleSignOut} disabled={busy}>{busy ? '단어 올리는 중…' : '로그아웃'}</button>
         </p>
       ) : (
         <p>
