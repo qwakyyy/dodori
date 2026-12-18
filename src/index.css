@@ -1,0 +1,141 @@
+@font-face {
+  font-family: 'MapoFlowerIsland';
+  src: url('/fonts/MapoFlowerIslandA.woff') format('woff');
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f0f0f0, #1c1c1c);
+  --card: light-dark(#fff, #262626);
+  --text: light-dark(#222, #e8e8e8);
+  --muted: light-dark(#666, #a3a3a3);
+  --line: light-dark(#d6d6d6, #3d3d3d);
+  --accent: light-dark(#2f6b3a, #8fd19a);
+  --on-accent: light-dark(#fff, #10210f);
+  --danger: light-dark(#b3261e, #ffb4ab);
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.6 system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+main { max-width: 36rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+header { margin-bottom: 1.5rem; }
+header p, .meta, .empty { color: var(--muted); }
+h1 { font-size: 1.75rem; line-height: 1.3; }
+h2 { font-size: 1rem; margin: 2rem 0 .75rem; }
+h3 { font-size: 1.125rem; }
+
+form, li {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: 1rem;
+}
+form { display: grid; gap: .875rem; }
+details > label { display: block; margin-top: .875rem; }
+label { font-size: .875rem; font-weight: 600; }
+summary { cursor: pointer; padding: .5rem 0; color: var(--muted); font-size: .875rem; }
+
+input, textarea {
+  display: block;
+  width: 100%;
+  margin-top: .25rem;
+  padding: .625rem .75rem;
+  font: inherit;
+  font-size: 1rem; /* 16px 미만이면 iOS가 입력할 때 화면을 확대한다 */
+  font-weight: 400;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+textarea { resize: vertical; }
+
+button { font: inherit; cursor: pointer; min-height: 2.75rem; border-radius: .5rem; }
+button[type='submit'] { border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.quiet { flex: none; padding: 0 .5rem; border: 0; background: none; color: var(--muted); font-size: .875rem; }
+.danger:hover { color: var(--danger); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[role='alert'] { color: var(--danger); }
+
+ul { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.row { display: flex; align-items: center; gap: .5rem; }
+.row h3 { flex: 1; min-width: 0; }
+.row time { flex: none; color: var(--muted); font-size: .875rem; }
+.example { margin-top: .5rem; padding-left: .75rem; border-left: 3px solid var(--line); white-space: pre-wrap; }
+.meta { margin-top: .5rem; font-size: .875rem; }
+
+.hint, footer { color: var(--muted); font-size: .875rem; }
+.hint:empty { display: none; }
+footer { margin-top: 2rem; }
+footer a { color: inherit; }
+
+fieldset { border: 1px solid var(--line); border-radius: .5rem; padding: .25rem .75rem; max-height: 20rem; overflow-y: auto; min-width: 0; }
+legend { padding: 0 .25rem; font-size: .875rem; font-weight: 600; }
+fieldset label { display: flex; gap: .625rem; padding: .625rem 0; font-size: 1rem; font-weight: 400; cursor: pointer; }
+fieldset input { flex: none; width: 1.125rem; height: 1.125rem; margin: .25rem 0 0; accent-color: var(--accent); }
+sup { line-height: 0; }
+
+[hidden] { display: none; }
+nav { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+nav a { flex: 1; padding: .75rem; text-align: center; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+nav a[aria-current] { color: var(--text); font-weight: 700; border-color: var(--accent); }
+
+.empty a { color: var(--accent); }
+.score strong { font-size: 1.75rem; color: var(--accent); }
+.notice { position: sticky; top: .5rem; z-index: 1; margin-top: .75rem; padding: .75rem 1rem; background: var(--card); border: 1px solid var(--accent); border-radius: .5rem; }
+.notice:empty { display: none; }
+section h2:has(+ .hint) { margin-bottom: 0; }
+section > .hint { margin-bottom: .75rem; }
+
+li summary { display: flex; justify-content: space-between; gap: .5rem; padding: 0; min-height: 1.75rem; color: inherit; font-size: 1.125rem; }
+li summary span { color: var(--muted); font-size: .875rem; }
+li details[open] summary { margin-bottom: .5rem; }
+li form { margin-top: 1rem; padding: 0; border: 0; }
+.uses { display: block; margin-top: .75rem; font-size: .875rem; }
+.uses li { padding: .25rem 0; border: 0; background: none; }
+.uses time { margin-right: .375rem; color: var(--muted); }
+li summary b { flex: 1; min-width: 0; }
+li summary::after { content: '▾' / ''; color: var(--muted); }
+li details[open] summary::after { content: '▴' / ''; }
+
+dialog { width: min(34rem, calc(100% - 2rem)); margin: auto; padding: 0; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog form { border: 0; }
+dialog h2 { margin: 0; }
+dialog fieldset { max-height: none; }
+dialog fieldset label { display: block; font-size: .875rem; }
+dialog fieldset input { width: 100%; height: auto; margin: .25rem 0 0; }
+.actions { display: flex; gap: .5rem; }
+.actions [type='submit'] { flex: 1; }
+
+
+/* 기억 격자: 점 격자가 화면 전체를 덮고, 탭만 그 위에 뜬다. */
+body:has(.grid) { overflow: hidden; }
+body:has(.grid) header { display: none; }
+body:has(.grid) nav { position: relative; z-index: 1; }
+body:has(.grid) footer { position: fixed; left: 1rem; bottom: .75rem; z-index: 1; margin: 0; }
+.grid canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.grid canvas:active { cursor: grabbing; }
+.card { position: fixed; left: 0; top: 0; z-index: 1; visibility: hidden; padding-left: .75rem; border-left: 2px solid var(--accent); overflow: hidden; font-size: .9375rem; animation: bar .3s .15s both; }
+.card > div { display: grid; gap: .375rem; animation: slide .45s .2s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes bar { from { border-color: transparent; } }
+@keyframes slide { from { transform: translateX(-100%); opacity: 0; } }
+.card .pos, .card [role='status'] { color: var(--muted); font-size: .875rem; }
+.card .example { margin: 0; }
+.card form { display: flex; gap: .5rem; padding: 0; border: 0; background: none; }
+.card label { flex: 1; }
+.card input { margin: 0; padding: .25rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+@media (prefers-reduced-motion: reduce) { .card, .card > div { animation: none; } }
+.sr-only:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.card [role='status']:empty { display: none; }
+.theme { position: fixed; top: .75rem; right: .75rem; z-index: 2; display: grid; place-items: center; width: 2.75rem; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 50%; }
+.theme:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
