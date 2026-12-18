@@ -74,6 +74,7 @@ ul { list-style: none; padding: 0; display: grid; gap: .75rem; }
 .meta { margin-top: .5rem; font-size: .875rem; }
 
 .hint, footer { color: var(--muted); font-size: .875rem; }
+footer { font-size: .75rem; }
 .hint:empty { display: none; }
 footer { margin-top: 2rem; }
 footer a { color: inherit; }
@@ -96,7 +97,7 @@ nav a[aria-current] { color: var(--text); font-weight: 700; border-color: var(--
 section h2:has(+ .hint) { margin-bottom: 0; }
 section > .hint { margin-bottom: .75rem; }
 
-li summary { display: flex; justify-content: space-between; gap: .5rem; padding: 0; min-height: 1.75rem; color: inherit; font-size: 1.125rem; }
+li summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: -.5rem 0; padding: 0; min-height: 2.75rem; color: inherit; font-size: 1.125rem; }
 li summary span { color: var(--muted); font-size: .875rem; }
 li details[open] summary { margin-bottom: .5rem; }
 li form { margin-top: 1rem; padding: 0; border: 0; }

@@ -5,6 +5,7 @@ import { compose, fade, jamoOf, layout } from './forget.js'
 const GAP = 48 // 점 사이 간격(px)
 const PAD = 12 // 단어들 바깥으로 더 펼쳐둔 칸 수. 격자가 화면보다 크게 된다.
 const SPREAD_MS = 450 // 고른 단어에서 회색이 번져 화면을 덮는 시간
+const ZOOM = [0.4, 2.5] // 두 손가락으로 줄이고 늘릴 수 있는 배율
 const RED = '#e5484d'
 // 격자 글자만 손글씨 느낌의 마포꽃섬(마포구 브랜드 서체)으로 쓴다.
 const fontOf = (size) => `${size}px MapoFlowerIsland, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`
@@ -20,8 +21,8 @@ function middleOf({ x, y, dir, letters }) {
 export default function Grid({ words }) {
   const canvasRef = useRef(null)
   const cardRef = useRef(null)
-  // 그리기 상태. view: 화면 가운데에 보이는 격자 위의 점, t: 회색이 번진 정도(0~1)
-  const ui = useRef({ view: null, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
+  // 그리기 상태. view: 화면 가운데에 보이는 격자 위의 점, zoom: 배율, t: 회색이 번진 정도(0~1)
+  const ui = useRef({ view: null, zoom: 1, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
   const [selectedId, setSelectedId] = useState(null)
 
   const { placed, cells } = useMemo(() => {
@@ -40,7 +41,7 @@ export default function Grid({ words }) {
     if (p) {
       if (s.focus !== p.word.id) s.t = 0
       s.focus = p.word.id
-      s.pan = { x: p.x * GAP + innerWidth * 0.2, y: middleOf(p).y }
+      s.pan = { x: p.x * GAP + innerWidth * 0.2 / s.zoom, y: middleOf(p).y }
     }
     s.goal = p ? 1 : 0
     s.kick()
@@ -64,11 +65,16 @@ export default function Grid({ words }) {
       for (const a of ['x', 'y']) s.view[a] = Math.min(hi[a], Math.max(lo[a], s.view[a]))
     }
 
+    // 화면 위의 점이 가리키는 격자 위의 점(px)
+    function toWorld(cx, cy) {
+      const box = canvas.getBoundingClientRect()
+      return { x: (cx - box.left - box.width / 2) / s.zoom + s.view.x, y: (cy - box.top - box.height / 2) / s.zoom + s.view.y }
+    }
+
     // 누른 칸의 단어. 엇갈린 칸이면 더 많이 잊은 단어. 고른 단어가 있으면 그 단어만.
     function hit(e) {
-      const box = canvas.getBoundingClientRect()
-      const x = Math.round((e.clientX - box.left - box.width / 2 + s.view.x) / GAP)
-      const y = Math.round((e.clientY - box.top - box.height / 2 + s.view.y) / GAP)
+      const at = toWorld(e.clientX, e.clientY)
+      const [x, y] = [Math.round(at.x / GAP), Math.round(at.y / GAP)]
       const here = (cells.get(`${x},${y}`)?.refs ?? []).map(([i]) => placed[i])
       if (s.goal) return here.find((p) => p.word.id === s.focus)
       return here.sort((a, b) => a.retention - b.retention)[0]
@@ -81,9 +87,10 @@ export default function Grid({ words }) {
       if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr)
       clampView()
       const { x: vx, y: vy } = s.view
+      const z = s.zoom
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.setTransform(dpr, 0, 0, dpr, (w / 2 - vx) * dpr, (h / 2 - vy) * dpr)
+      ctx.setTransform(dpr * z, 0, 0, dpr * z, (w / 2 - vx * z) * dpr, (h / 2 - vy * z) * dpr)
       const { color } = getComputedStyle(canvas)
       const circle = (x, y, r) => {
         ctx.beginPath()
@@ -97,15 +104,15 @@ export default function Grid({ words }) {
       const focus = s.t > 0 ? byId(s.focus) : null
       if (focus) {
         const c = middleOf(focus)
-        const r = Math.max(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => Math.hypot(vx + (a * w) / 2 - c.x, vy + (b * h) / 2 - c.y)))
+        const r = Math.max(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => Math.hypot(vx + (a * w) / 2 / z - c.x, vy + (b * h) / 2 / z - c.y)))
         ctx.globalAlpha = 0.07
         circle(c.x, c.y, r * e)
       }
 
       ctx.globalAlpha = 0.3
-      for (let x = Math.floor((vx - w / 2) / GAP); x <= Math.ceil((vx + w / 2) / GAP); x++) {
-        for (let y = Math.floor((vy - h / 2) / GAP); y <= Math.ceil((vy + h / 2) / GAP); y++) {
-          if (!cells.has(`${x},${y}`)) circle(x * GAP, y * GAP, 1.5)
+      for (let x = Math.floor((vx - w / 2 / z) / GAP); x <= Math.ceil((vx + w / 2 / z) / GAP); x++) {
+        for (let y = Math.floor((vy - h / 2 / z) / GAP); y <= Math.ceil((vy + h / 2 / z) / GAP); y++) {
+          if (!cells.has(`${x},${y}`)) circle(x * GAP, y * GAP, 1.5 / z)
         }
       }
 
@@ -127,7 +134,7 @@ export default function Grid({ words }) {
         if (shown < 1) {
           ctx.globalAlpha = 0.3 * (1 - shown)
           ctx.fillStyle = color
-          circle(px, py, 1.5)
+          circle(px, py, 1.5 / z)
         }
         ctx.globalAlpha = shown
         // 엇갈린 칸은 두 단어 중 하나라도 기억하는 조각이 남는다.
@@ -154,7 +161,7 @@ export default function Grid({ words }) {
       const card = cardRef.current
       if (card && focus) {
         const n = focus.letters.length
-        const toScreen = (x, y) => [x - vx + w / 2, y - vy + h / 2]
+        const toScreen = (x, y) => [(x - vx) * z + w / 2, (y - vy) * z + h / 2]
         let [sx, sy] = toScreen((focus.x + (focus.dir === 'h' ? n : 1) - 0.4) * GAP, (focus.y - 0.4) * GAP)
         if (w - sx < 180) [sx, sy] = toScreen((focus.x - 0.4) * GAP, (focus.y + (focus.dir === 'v' ? n : 1) - 0.3) * GAP)
         card.style.transform = `translate(${sx}px, ${sy}px)`
@@ -188,13 +195,37 @@ export default function Grid({ words }) {
       raf = requestAnimationFrame(frame)
     }
 
+    // 한 손가락은 끌어서 옮기고, 두 손가락은 벌리고 오므려서 늘리고 줄인다.
     let drag = null
+    let pinch = null
+    const fingers = new Map()
+    function startPinch() {
+      const [a, b] = [...fingers.values()]
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: s.zoom, at: toWorld(mid.x, mid.y) }
+      drag = null
+    }
     function down(e) {
       canvas.setPointerCapture(e.pointerId)
-      drag = { x: e.clientX, y: e.clientY, from: { ...s.view }, moved: false }
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       s.pan = null
+      if (fingers.size === 2) return startPinch()
+      drag = { x: e.clientX, y: e.clientY, from: { ...s.view }, moved: false }
     }
     function move(e) {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pinch && fingers.size === 2) {
+        // 두 손가락 사이에 있던 격자 위의 점이 계속 두 손가락 사이에 남는다.
+        const [a, b] = [...fingers.values()]
+        s.zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist))
+        const box = canvas.getBoundingClientRect()
+        s.view = {
+          x: pinch.at.x - ((a.x + b.x) / 2 - box.left - box.width / 2) / s.zoom,
+          y: pinch.at.y - ((a.y + b.y) / 2 - box.top - box.height / 2) / s.zoom,
+        }
+        draw()
+        return
+      }
       if (!drag) {
         if (e.pointerType !== 'mouse') return
         const id = hit(e)?.word.id ?? null
@@ -206,13 +237,20 @@ export default function Grid({ words }) {
       }
       const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
       if (Math.hypot(dx, dy) > 4) drag.moved = true
-      s.view = { x: drag.from.x - dx, y: drag.from.y - dy }
+      s.view = { x: drag.from.x - dx / s.zoom, y: drag.from.y - dy / s.zoom }
       draw()
     }
     function up(e) {
+      fingers.delete(e.pointerId)
       // 끌지 않고 누르기만 했으면 단어를 고르거나, 빈 곳이면 닫는다.
       if (drag && !drag.moved) choose(hit(e) ?? null)
       drag = null
+      // 두 손가락 중 하나를 떼면 남은 손가락으로 이어서 끈다. 이때 놓은 곳을 누른 것으로 치지 않는다.
+      if (pinch) {
+        pinch = null
+        const [rest] = fingers.values()
+        if (rest) drag = { ...rest, from: { ...s.view }, moved: true }
+      }
     }
     function key(e) {
       if (e.key === 'Escape' && s.goal) return choose(null)
@@ -223,7 +261,10 @@ export default function Grid({ words }) {
       s.view.y += step[1] * GAP
       draw()
     }
-    const cancel = () => { drag = null }
+    const cancel = (e) => {
+      fingers.delete(e.pointerId)
+      drag = pinch = null
+    }
 
     const resize = new ResizeObserver(draw)
     // 캔버스는 글꼴을 기다리지 않으니 내려받은 뒤 다시 그린다.
