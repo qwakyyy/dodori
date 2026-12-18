@@ -6,11 +6,11 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f6f7f3, #151814);
-  --card: light-dark(#fff, #1f231d);
-  --text: light-dark(#20261d, #e9ede5);
-  --muted: light-dark(#5d6757, #a2ad9b);
-  --line: light-dark(#d5dbcf, #3a4136);
+  --bg: light-dark(#f0f0f0, #1c1c1c);
+  --card: light-dark(#fff, #262626);
+  --text: light-dark(#222, #e8e8e8);
+  --muted: light-dark(#666, #a3a3a3);
+  --line: light-dark(#d6d6d6, #3d3d3d);
   --accent: light-dark(#2f6b3a, #8fd19a);
   --on-accent: light-dark(#fff, #10210f);
   --danger: light-dark(#b3261e, #ffb4ab);
@@ -142,3 +142,5 @@ body:has(.grid) footer { position: fixed; left: 1rem; bottom: .75rem; z-index: 1
 @media (prefers-reduced-motion: reduce) { .card, .card > div { animation: none; } }
 .sr-only:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card [role='status']:empty { display: none; }
+.theme { position: fixed; top: .75rem; right: .75rem; z-index: 2; display: grid; place-items: center; width: 2.75rem; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 50%; }
+.theme:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }

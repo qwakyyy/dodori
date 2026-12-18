@@ -130,7 +130,13 @@ export default function Jar({ words }) {
     canvas.addEventListener('pointerup', up)
     canvas.addEventListener('pointercancel', up)
     wake()
+    // 테마가 바뀌면 병 색도 다시 그린다.
+    const scheme = matchMedia('(prefers-color-scheme: dark)')
+    scheme.addEventListener('change', wake)
+    window.addEventListener('themechange', wake)
     return () => {
+      scheme.removeEventListener('change', wake)
+      window.removeEventListener('themechange', wake)
       cancelAnimationFrame(frame)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointermove', move)

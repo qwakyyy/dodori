@@ -35,7 +35,6 @@ export default function EditDialog({ word, onClose }) {
         <label>뜻<textarea name="meaning" rows="2" defaultValue={word.meaning} required /></label>
         <label>어디서 봤나요?<input name="source" defaultValue={word.source} autoComplete="off" /></label>
         <label>예문<textarea name="example" rows="2" defaultValue={word.example} /></label>
-        <label>주제<input name="topic" list="topics" defaultValue={word.topic} autoComplete="off" /></label>
         {word.myExample && (
           <label>내 예문<textarea name="myExample" rows="2" defaultValue={word.myExample} /></label>
         )}

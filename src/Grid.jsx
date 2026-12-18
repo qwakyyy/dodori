@@ -235,7 +235,12 @@ export default function Grid({ words }) {
     canvas.addEventListener('pointerup', up)
     canvas.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', key)
+    const scheme = matchMedia('(prefers-color-scheme: dark)')
+    scheme.addEventListener('change', draw)
+    window.addEventListener('themechange', draw)
     return () => {
+      scheme.removeEventListener('change', draw)
+      window.removeEventListener('themechange', draw)
       alive = false
       cancelAnimationFrame(raf)
       s.kick = () => {}

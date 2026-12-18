@@ -7,6 +7,28 @@ import Grid from './Grid.jsx'
 import Jar from './Jar.jsx'
 import Practice from './Practice.jsx'
 
+// 라이트/다크를 바꾸고 기억한다. 캔버스는 'themechange'를 듣고 다시 그린다.
+function ThemeButton() {
+  const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches && localStorage.theme !== 'light' || localStorage.theme === 'dark')
+
+  function toggle() {
+    const next = dark ? 'light' : 'dark'
+    document.documentElement.style.colorScheme = next
+    localStorage.theme = next
+    setDark(!dark)
+    dispatchEvent(new Event('themechange'))
+  }
+
+  return (
+    <button className="theme" onClick={toggle} aria-label={dark ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" fill={dark ? 'none' : 'currentColor'} />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    </button>
+  )
+}
+
 const TABS = { '#collect': '단어 모으기', '#practice': '써보기', '#jar': '단어 병', '#grid': '기억 격자' }
 
 // 탭을 주소(#)에 두면 새로고침과 뒤로 가기가 그대로 동작한다.
@@ -23,6 +45,7 @@ export default function App() {
 
   return (
     <main>
+      <ThemeButton />
       <header>
         <h1>도돌이</h1>
         <p>모은 단어를 내 말로</p>

@@ -5,7 +5,7 @@ export const db = new Dexie('dodori')
 // 인덱스가 필요한 필드만 적는다. 나머지 필드는 addWord 참고.
 db.version(1).stores({ words: 'id, createdAt' })
 
-export function addWord({ word, pos, meaning, source, example, topic }) {
+export function addWord({ word, pos, meaning, source, example }) {
   const now = Date.now()
   return db.words.add({
     id: crypto.randomUUID(),
@@ -14,7 +14,6 @@ export function addWord({ word, pos, meaning, source, example, topic }) {
     meaning,
     source,
     example,
-    topic,
     myExample: '',
     uses: [], // [{ text, at }] 실제로 써본 기록
     createdAt: now,

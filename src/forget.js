@@ -71,6 +71,9 @@ export function fade(word, now = Date.now()) {
   return { kept, retention: left }
 }
 
+// 따로 놓인 단어들이 모이는 직사각형의 가로:세로(칸). 화면이 넓으니 가로로 길게.
+const ASPECT = 1.6
+
 // 단어를 주어진 순서대로 점 격자에 십자말풀이처럼 놓는다. 같은 목록이면 언제나 같은 자리다.
 // 동사·형용사는 다 '다'로 끝나서, 끝의 '다'로는 엇갈리지 않는다.
 export function layout(words) {
@@ -117,10 +120,29 @@ export function layout(words) {
       })
     }
     if (!best) {
-      // 엇갈릴 곳이 없으면 맨 아래에 한 줄 띄우고 따로 놓는다.
-      const ys = [...cells.values()].map((c) => c.y)
-      const xs = [...cells.values()].map((c) => c.x)
-      best = cells.size ? { x: Math.min(...xs), y: Math.max(...ys) + 2, dir: 'h' } : { x: 0, y: 0, dir: 'h' }
+      // 엇갈릴 곳이 없으면 따로 놓는다. 단어들이 화면 비율의 직사각형으로 모이도록
+      // 테두리를 가장 덜 키우는 빈자리를 고르고, 같으면 위·왼쪽의 빈틈부터 채운다.
+      // 둘레 한 칸을 비워 두어서, 나중에 오는 단어가 세로로 엇갈릴 수 있다.
+      best = { x: 0, y: 0, dir: 'h' }
+      if (cells.size) {
+        const n = letters.length
+        const all = [...cells.values()]
+        const [xs, ys] = [all.map((c) => c.x), all.map((c) => c.y)]
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+        const clear = (x, y) => {
+          for (let cy = y - 1; cy <= y + 1; cy++) for (let cx = x - 1; cx <= x + n; cx++) if (at(cx, cy)) return false
+          return true
+        }
+        let size = Infinity
+        for (let y = y0 - 2; y <= y1 + 2; y++) {
+          for (let x = x0 - n - 1; x <= x1 + 2; x++) {
+            const w = Math.max(x1, x + n - 1) - Math.min(x0, x) + 1
+            const h = Math.max(y1, y) - Math.min(y0, y) + 1
+            const s = Math.max(w, h * ASPECT)
+            if (s < size && clear(x, y)) [size, best] = [s, { x, y, dir: 'h' }]
+          }
+        }
+      }
     }
 
     const { x, y, dir } = best

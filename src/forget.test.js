@@ -41,6 +41,11 @@ test('자모는 랜덤한 순서로 하나씩 지워지고, 새로고침해도 �
   assert.deepEqual(fade(w, later).kept.map((k) => [...k]), fade(w, later).kept.map((k) => [...k]))
 })
 
+test('따로 놓인 단어에도 나중에 온 단어가 엇갈릴 수 있다', () => {
+  const { placed } = layout(['치부하다', '언짢다', '향응', '폭언'].map((t) => word(t)))
+  assert.equal(placed.at(-1).dir, 'v', '폭언이 언짢다와 엇갈리지 않음')
+})
+
 test('단어를 십자말풀이처럼 놓고, 끝의 다로는 엇갈리지 않는다', () => {
   const texts = ['언짢다', '불안하다', '안타깝다', '다정하다', '하다', '다짐', '짐작', '서운하다', '사과', '과일', '눈을 감다', 'apple']
   const { placed, cells } = layout(texts.map((t) => word(t)))
@@ -53,4 +58,12 @@ test('단어를 십자말풀이처럼 놓고, 끝의 다로는 엇갈리지 않�
       if (cell.h && cell.v) assert.ok(!(i === letters.length - 1 && ch === '다'), '끝의 다로 엇갈림')
     })
   }
+})
+
+test('엇갈리지 않는 단어들은 대각선이 아니라 직사각형으로 모인다', () => {
+  const texts = ['사과', '포도', '바람', '구름', '연필', '책상', '거울', '시계', '모자']
+  const { cells } = layout(texts.map((t) => word(t)))
+  const all = [...cells.values()]
+  const span = (k) => Math.max(...all.map((c) => c[k])) - Math.min(...all.map((c) => c[k])) + 1
+  assert.ok(span('x') < 12 && span('y') < 9, `${span('x')}x${span('y')}`)
 })

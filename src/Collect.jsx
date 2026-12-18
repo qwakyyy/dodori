@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { addWord, deleteWord } from './db.js'
 import { lookup } from './dict.js'
 import { formatDate, readForm } from './format.js'
-import { STAGES, stageOf } from './stages.js'
 
 const EMPTY = { meaning: '', pos: '', senseId: null }
 
@@ -51,8 +50,6 @@ export default function Collect({ words, onEdit }) {
     const meaning = e.target.value
     setEntry((prev) => ({ meaning, pos: meaning.trim() ? prev.pos : '', senseId: null }))
   }
-
-  const topics = [...new Set(words?.map((w) => w.topic).filter(Boolean))]
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -123,7 +120,7 @@ export default function Collect({ words, onEdit }) {
           <textarea name="meaning" rows="2" value={entry.meaning} onChange={handleMeaningChange} required placeholder="단어를 적으면 사전에서 가져와요" />
         </label>
         <details>
-          <summary>출처 · 예문 · 주제 (선택)</summary>
+          <summary>출처 · 예문 (선택)</summary>
           <label>
             어디서 봤나요?
             <input name="source" autoComplete="off" placeholder="책, 영상, 대화…" />
@@ -132,13 +129,6 @@ export default function Collect({ words, onEdit }) {
             예문
             <textarea name="example" rows="2" />
           </label>
-          <label>
-            주제
-            <input name="topic" list="topics" autoComplete="off" placeholder="감정" />
-          </label>
-          <datalist id="topics">
-            {topics.map((t) => <option key={t} value={t} />)}
-          </datalist>
         </details>
         {error && <p role="alert">{error}</p>}
         <button type="submit">저장</button>
@@ -151,7 +141,7 @@ export default function Collect({ words, onEdit }) {
           {words?.map((w) => (
             <li key={w.id}>
               <div className="row">
-                <h3><span role="img" aria-label={`${STAGES[stageOf(w)].name} 단계`}>{STAGES[stageOf(w)].icon}</span> {w.word}</h3>
+                <h3>{w.word}</h3>
                 <time dateTime={new Date(w.createdAt).toISOString()}>{formatDate(w.createdAt)}</time>
                 <button className="quiet" aria-label={`${w.word} 수정`} onClick={() => onEdit(w)}>수정</button>
                 <button className="quiet danger" aria-label={`${w.word} 삭제`} onClick={() => handleDelete(w)}>
@@ -160,9 +150,7 @@ export default function Collect({ words, onEdit }) {
               </div>
               <p>{w.pos && `[${w.pos}] `}{w.meaning}</p>
               {w.example && <p className="example">{w.example}</p>}
-              {(w.topic || w.source) && (
-                <p className="meta">{[w.topic && `#${w.topic}`, w.source].filter(Boolean).join(' · ')}</p>
-              )}
+              {w.source && <p className="meta">{w.source}</p>}
             </li>
           ))}
         </ul>

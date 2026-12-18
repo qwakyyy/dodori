@@ -6,6 +6,8 @@
     <meta name="description" content="모은 단어를 내 말로 만드는 앱" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌱</text></svg>" />
     <title>도돌이</title>
+    <!-- 고른 테마를 그리기 전에 적용해서 깜빡이지 않게 한다. 고른 적 없으면 기기 설정을 따른다. -->
+    <script>try { document.documentElement.style.colorScheme = localStorage.theme ?? '' } catch {}</script>
   </head>
   <body>
     <div id="root"></div>
