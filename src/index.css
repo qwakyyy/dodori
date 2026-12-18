@@ -139,3 +139,7 @@ body:has(.grid) footer { position: fixed; left: 1rem; bottom: .75rem; z-index: 1
 .card [role='status']:empty { display: none; }
 .theme { position: fixed; top: .75rem; right: .75rem; z-index: 2; display: grid; place-items: center; width: 2.75rem; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 50%; }
 .theme:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.account { margin-bottom: 1.5rem; }
+.account .google { padding: 0 1rem; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: .875rem; }
+.account > p { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: .875rem; }
+body:has(.grid) .account { display: none; }

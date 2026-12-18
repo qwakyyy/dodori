@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listWords } from './db.js'
+import Account from './Account.jsx'
+import { supabase } from './sync.js'
 import Collect from './Collect.jsx'
 import EditDialog from './EditDialog.jsx'
 import Grid from './Grid.jsx'
@@ -49,6 +51,7 @@ export default function App() {
         <h1>도돌이</h1>
         <p>모은 단어를 내 말로</p>
       </header>
+      {supabase && <Account words={words} />}
 
       <nav>
         {Object.entries(TABS).map(([href, name]) => (
