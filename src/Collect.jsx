@@ -103,7 +103,7 @@ export default function Collect({ words, onEdit }) {
       <form onSubmit={handleSubmit}>
         <label>
           단어
-          <input name="word" value={word} onChange={handleWordChange} required autoComplete="off" placeholder="언짢다" />
+          <input name="word" value={word} onChange={handleWordChange} required autoComplete="off" placeholder="단어를 입력해주세요." />
         </label>
         <div role="status" className="hint">
           {dict.status === 'loading' && '사전에서 찾는 중…'}
@@ -128,11 +128,11 @@ export default function Collect({ words, onEdit }) {
         )}
         <label>
           뜻{entry.pos && ` [${entry.pos}]`}
-          <textarea name="meaning" rows="2" value={entry.meaning} onChange={handleMeaningChange} required placeholder="단어를 적으면 사전에서 가져와요" />
+          <textarea name="meaning" rows="2" value={entry.meaning} onChange={handleMeaningChange} required placeholder="단어의 뜻을 입력해주세요." />
         </label>
         <label>
           예문
-          <textarea name="example" rows="2" placeholder={dictExample || '직접 써도 돼요'} />
+          <textarea name="example" rows="2" placeholder={dictExample || '직접 써도 돼요.'} />
         </label>
         <details>
           <summary>출처 (선택)</summary>

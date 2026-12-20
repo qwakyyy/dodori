@@ -19,12 +19,15 @@ test('남은 자모로 글자를 다시 만든다', () => {
   assert.deepEqual(compose(jamoOf('A')), { cho: 'A', jung: '', jong: '' })
 })
 
-test('시간이 지나면 잊고, 여러 날 만난 단어는 천천히 잊는다', () => {
+test('남은 기억은 복습할 때까지 남은 시간의 비율이고, 복습할 때가 되면 다 잊는다', () => {
+  const MIN = 60 * 1000
   const once = word('언짢다')
-  const often = word('언짢다', { uses: [{ text: '', at: START + DAY }], recalls: [START + 2 * DAY] })
   assert.equal(retention(once, START), 1)
-  assert.ok(retention(once, START + 3 * DAY) < retention(once, START + DAY))
-  assert.ok(retention(often, START + 5 * DAY) > retention(once, START + 3 * DAY))
+  assert.equal(retention(once, START + 5 * MIN), 0.5)
+  assert.equal(retention(once, START + 10 * MIN), 0)
+  assert.equal(retention(once, START + DAY), 0)
+  const reviewed = word('언짢다', { recalls: [START + DAY] }) // 다음은 1일 뒤
+  assert.equal(retention(reviewed, START + DAY + DAY / 4), 0.75)
 })
 
 test('자모는 랜덤한 순서로 하나씩 지워지고, 새로고침해도 같다', () => {
@@ -84,11 +87,14 @@ test('일기에서 활용형까지 모은 단어를 찾고, 그 단어가 든 �
   assert.equal(wordsIn('친구와 서먹했다.', [word('서먹하다')])[0]?.sentence, '친구와 서먹했다.')
 })
 
-test('모은 뒤 10분, 1일, 1주, 2주, 1달에 차례로 복습할 때가 온다', () => {
+test('모은 뒤 10분, 그 뒤로 1일·1주·2주·1달마다 복습할 때가 오고, 늦게 복습하면 그때부터 센다', () => {
   const recalls = []
+  let last = START
   for (const gap of REVIEWS) {
-    assert.equal(dueAt(word('언짢다', { recalls: [...recalls] })), START + gap)
-    recalls.push(START + gap + DAY) // 늦게 복습해도 다음 차례는 모은 때부터
+    assert.equal(dueAt(word('언짢다', { recalls: [...recalls] })), last + gap)
+    last += gap + 100 * DAY // 오래 묵혔다가 복습해도
+    recalls.push(last)
+    assert.ok(recalls.length === REVIEWS.length || dueAt(word('언짢다', { recalls: [...recalls] })) > last) // 바로 다시 복습할 때가 되진 않는다
   }
   assert.equal(dueAt(word('언짢다', { recalls })), Infinity)
 })

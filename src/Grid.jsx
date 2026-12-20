@@ -26,7 +26,7 @@ export default function Grid({ words }) {
   const canvasRef = useRef(null)
   const cardRef = useRef(null)
   // 그리기 상태. view: 화면 가운데에 보이는 격자 위의 점, zoom: 배율, t: 회색이 번진 정도(0~1)
-  const ui = useRef({ view: null, zoom: 1, mouse: null, rescue: null, quiz: null, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
+  const ui = useRef({ view: null, zoom: 1, mouse: null, rescue: null, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
   const [selectedId, setSelectedId] = useState(null)
 
   const { placed, cells } = useMemo(() => {
@@ -46,8 +46,6 @@ export default function Grid({ words }) {
     const s = ui.current
     setSelectedId(p?.word.id ?? null)
     s.hover = null
-    // 복습할 단어는 열면 글자를 가려서 뜻과 예문만 보고 떠올리게 한다.
-    s.quiz = p && p.due <= Date.now() ? p.word.id : null
     if (p) {
       if (s.focus !== p.word.id) s.t = 0
       s.focus = p.word.id
@@ -57,10 +55,10 @@ export default function Grid({ words }) {
     s.kick()
   }
 
-  // 구출하면 가렸던 글자들이 흩어진 자리에서 날아와 제자리에 박힌다.
-  function rescued({ word, letters }) {
-    ui.current.quiz = null
-    ui.current.rescue = { id: word.id, lost: letters.map((_, i) => i), start: performance.now() }
+  // 구출하면 지워졌던 글자들이 흩어진 자리에서 날아와 제자리에 박힌다.
+  function rescued({ word, letters, kept }) {
+    const lost = letters.flatMap((ch, i) => (kept[i].size < jamoOf(ch).length ? [i] : []))
+    ui.current.rescue = { id: word.id, lost, start: performance.now() }
     ui.current.kick()
     // 제자리에 박히면 바로 그 단어에서 나온다. 그 사이 다른 단어를 골랐으면 두고.
     setTimeout(() => ui.current.focus === word.id && ui.current.goal && choose(null), RESCUE_MS)
@@ -159,13 +157,6 @@ export default function Grid({ words }) {
           ctx.globalAlpha = 0.3 * (1 - shown)
           ctx.fillStyle = color
           circle(px, py, 1.5 / z)
-        }
-        // 복습하는 동안에는 그 단어의 글자를 빈 점으로 가린다.
-        if (s.quiz && cell.refs.some(([i]) => placed[i].word.id === s.quiz)) {
-          ctx.globalAlpha = 0.3
-          ctx.fillStyle = color
-          circle(px, py, 1.5 / z)
-          continue
         }
         ctx.globalAlpha = shown
         // 엇갈린 칸은 두 단어 중 하나라도 기억하는 조각이 남는다.

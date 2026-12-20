@@ -1,9 +1,7 @@
-// 단어는 마지막으로 만난 뒤 에빙하우스 망각 곡선을 따라 자모가 하나씩 지워진다.
+// 단어는 마지막으로 복습한 뒤 다음 복습할 때까지 자모가 하나씩 지워져서, 복습할 때가 되면 다 지워진다.
 import { stageOf } from './stages.js'
 
 const DAY = 24 * 60 * 60 * 1000
-// ponytail: 처음 만난 단어가 버티는 날 수. 너무 빨리(늦게) 지워지면 이 값만 고친다.
-export const STABILITY_DAYS = 2
 
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ']
 const JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ']
@@ -40,30 +38,25 @@ export function compose(jamo) {
 }
 
 const MINUTE = 60 * 1000
-// 복습할 때: 모은 뒤 10분, 1일, 1주, 2주, 1달. 한 번 구출할 때마다 다음 차례로 넘어간다.
+// 복습 간격: 모은 뒤 10분, 그 복습 뒤 1일, 다음은 1주, 2주, 1달. 한 번 구출할 때마다 다음 차례로 넘어간다.
 export const REVIEWS = [10 * MINUTE, 1 * DAY, 7 * DAY, 14 * DAY, 30 * DAY]
 export const reviewsDone = (word) => (word.recalls ?? []).length
 // 다섯 번 다 복습하면 새겨져서 더 지워지지 않는다. 써보기를 졸업해도 새겨진다.
 export const carved = (word) => reviewsDone(word) >= REVIEWS.length || stageOf(word) === 'graduated'
 
-// 단어를 만난 때: 모은 날, 실제로 써본 날, 잊혀가다 떠올려낸 날.
-const contactsOf = (word) => [word.createdAt, ...(word.uses ?? []).map((u) => u.at), ...(word.recalls ?? [])]
+// 이번 복습 차례가 시작된 때: 마지막으로 복습한 때, 아직 안 했으면 모은 때.
+const startOf = (word) => (reviewsDone(word) ? word.recalls.at(-1) : word.createdAt)
 
-// 서로 다른 날 만날 때마다 기억이 두 배 오래 버틴다.
-function memoryOf(word) {
-  const contacts = contactsOf(word)
-  const days = new Set(contacts.map((at) => new Date(at).toDateString())).size
-  return { last: Math.max(...contacts), stability: STABILITY_DAYS * 2 ** (days - 1) * DAY }
-}
+// 다음 복습할 때(ms). 새겨진 단어는 복습하지 않는다.
+export const dueAt = (word) => (carved(word) ? Infinity : startOf(word) + REVIEWS[reviewsDone(word)])
 
-// 남아 있는 기억(0~1).
+// 남아 있는 기억(0~1) = 복습할 때까지 남은 시간 / 이번 차례의 길이. 복습할 때가 되면 0.
 export function retention(word, now = Date.now()) {
-  const { last, stability } = memoryOf(word)
-  return Math.exp(-Math.max(0, now - last) / stability)
+  if (carved(word)) return 1
+  const start = startOf(word)
+  const due = dueAt(word)
+  return Math.min(1, Math.max(0, (due - now) / (due - start)))
 }
-
-// 다음 복습할 때(ms). 늦게 복습해도 다음 차례는 모은 때부터 센다. 새겨진 단어는 복습하지 않는다.
-export const dueAt = (word) => (carved(word) ? Infinity : word.createdAt + REVIEWS[reviewsDone(word)])
 
 function seeded(text) {
   let seed = 0
@@ -73,16 +66,16 @@ function seeded(text) {
 }
 
 // 글자마다 남은 조각 번호(jamoOf 순서)의 Set. 지워지는 순서는 랜덤이지만
-// 마지막으로 만난 때를 시드로 써서 새로고침해도 같고, 다시 떠올릴 때마다 새로 섞인다.
+// 이번 차례가 시작된 때를 시드로 써서 새로고침해도 같고, 복습할 때마다 새로 섞인다.
 export function fade(word, now = Date.now()) {
   const letters = lettersOf(word)
   const pieces = letters.flatMap((ch, i) => jamoOf(ch).map((_, n) => [i, n]))
-  const random = seeded(`${word.id}:${Math.max(...contactsOf(word))}`)
+  const random = seeded(`${word.id}:${startOf(word)}`)
   for (let i = pieces.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[pieces[i], pieces[j]] = [pieces[j], pieces[i]]
   }
-  const left = carved(word) ? 1 : retention(word, now)
+  const left = retention(word, now)
   const kept = letters.map(() => new Set())
   for (const [i, n] of pieces.slice(Math.round(pieces.length * (1 - left)))) kept[i].add(n)
   return { kept, retention: left, carved: carved(word) }
