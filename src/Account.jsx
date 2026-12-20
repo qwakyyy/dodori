@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { signOut, supabase, sync } from './sync.js'
 
-// 로그인하면 단어가 바뀔 때마다, 그리고 이 탭으로 돌아올 때마다 서버와 맞춘다.
-export default function Account({ words }) {
+// 로그인하면 단어나 일기가 바뀔 때마다, 그리고 이 탭으로 돌아올 때마다 서버와 맞춘다.
+export default function Account({ words, diary }) {
   const [user, setUser] = useState(null)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,7 @@ export default function Account({ words }) {
     const visible = () => document.visibilityState === 'visible' && run()
     document.addEventListener('visibilitychange', visible)
     return () => document.removeEventListener('visibilitychange', visible)
-  }, [user, words])
+  }, [user, words, diary])
 
   async function signIn() {
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })

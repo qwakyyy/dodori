@@ -1,9 +1,10 @@
 import { useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listWords } from './db.js'
+import { listDiary, listWords } from './db.js'
 import Account from './Account.jsx'
 import { supabase } from './sync.js'
 import Collect from './Collect.jsx'
+import Diary from './Diary.jsx'
 import EditDialog from './EditDialog.jsx'
 import Grid from './Grid.jsx'
 import Practice from './Practice.jsx'
@@ -30,7 +31,7 @@ function ThemeButton() {
   )
 }
 
-const TABS = { '#collect': '단어 모으기', '#practice': '써보기', '#grid': '기억 격자' }
+const TABS = { '#collect': '단어 모으기', '#practice': '써보기', '#diary': '일기', '#grid': '기억 격자' }
 
 // 탭을 주소(#)에 두면 새로고침과 뒤로 가기가 그대로 동작한다.
 function subscribe(onChange) {
@@ -40,6 +41,7 @@ function subscribe(onChange) {
 
 export default function App() {
   const words = useLiveQuery(listWords)
+  const diary = useLiveQuery(listDiary)
   const [editing, setEditing] = useState(null)
   const hash = useSyncExternalStore(subscribe, () => location.hash)
   const tab = hash in TABS ? hash : '#collect'
@@ -51,7 +53,7 @@ export default function App() {
         <h1>도돌이</h1>
         <p>모은 단어를 내 말로</p>
       </header>
-      {supabase && <Account words={words} />}
+      {supabase && <Account words={words} diary={diary} />}
 
       <nav>
         {Object.entries(TABS).map(([href, name]) => (
@@ -62,6 +64,7 @@ export default function App() {
       {/* 탭을 옮겨도 쓰던 내용이 남도록 숨기기만 한다. */}
       <div className="collect" hidden={tab !== '#collect'}><Collect words={words} onEdit={setEditing} /></div>
       <div hidden={tab !== '#practice'}><Practice words={words} onEdit={setEditing} /></div>
+      <div hidden={tab !== '#diary'}><Diary words={words} diary={diary} /></div>
       {tab === '#grid' && words && <Grid words={words} />}
 
       {editing && <EditDialog word={editing} onClose={() => setEditing(null)} />}

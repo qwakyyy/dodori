@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addRecall } from './db.js'
-import { CARVE_RESCUES, carved, compose, fade, jamoOf, layout, rescueDays } from './forget.js'
+import { REVIEWS, carved, compose, dueAt, fade, jamoOf, layout, reviewsDone } from './forget.js'
 
 const GAP = 48 // 점 사이 간격(px)
 const PAD = 12 // 단어들 바깥으로 더 펼쳐둔 칸 수. 격자가 화면보다 크게 된다.
@@ -11,6 +11,7 @@ const GROW = 2 // 마우스 바로 아래 점이 커지는 배수(1이면 두 �
 const RESCUE_MS = 900 // 구출한 단어의 글자가 흩어진 데서 제자리로 날아오는 시간
 const RED = '#e5484d'
 // 격자 글자만 손글씨 느낌의 마포꽃섬(마포구 브랜드 서체)으로 쓴다.
+const whenOf = (at) => new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric' })
 const fontOf = (size) => `${size}px MapoFlowerIsland, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`
 // 한 글자로 합쳐지지 않는 자모는 원래 자리에 흩어 그린다: 초성 왼쪽 위, 모음 오른쪽, 받침 아래.
 const SPOTS = { cho: [-9, -9], jung: [10, -3], jong: [0, 12] }
@@ -25,22 +26,28 @@ export default function Grid({ words }) {
   const canvasRef = useRef(null)
   const cardRef = useRef(null)
   // 그리기 상태. view: 화면 가운데에 보이는 격자 위의 점, zoom: 배율, t: 회색이 번진 정도(0~1)
-  const ui = useRef({ view: null, zoom: 1, mouse: null, rescue: null, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
+  const ui = useRef({ view: null, zoom: 1, mouse: null, rescue: null, quiz: null, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
   const [selectedId, setSelectedId] = useState(null)
 
   const { placed, cells } = useMemo(() => {
     const now = Date.now()
     const map = layout([...words].sort((a, b) => a.createdAt - b.createdAt))
-    map.placed.forEach((p) => Object.assign(p, fade(p.word, now)))
+    map.placed.forEach((p) => Object.assign(p, fade(p.word, now), { due: dueAt(p.word) }))
     return map
   }, [words])
   const selected = placed.find((p) => p.word.id === selectedId)
+  // ponytail: 화면을 그릴 때의 시각으로 고른다. 켜 둔 채로 복습할 때가 지나도 단어가 바뀔 때까지는 그대로.
+  const now = Date.now()
+  const due = placed.filter((p) => p.due <= now).sort((a, b) => a.due - b.due)
+  const next = Math.min(...placed.map((p) => p.due))
 
   // 단어를 고르면 그 단어가 화면 왼쪽에 오도록 옮기고 회색을 번지게 한다. null이면 닫는다.
   function choose(p) {
     const s = ui.current
     setSelectedId(p?.word.id ?? null)
     s.hover = null
+    // 복습할 단어는 열면 글자를 가려서 뜻과 예문만 보고 떠올리게 한다.
+    s.quiz = p && p.due <= Date.now() ? p.word.id : null
     if (p) {
       if (s.focus !== p.word.id) s.t = 0
       s.focus = p.word.id
@@ -50,10 +57,10 @@ export default function Grid({ words }) {
     s.kick()
   }
 
-  // 구출하면 지워졌던 글자들이 흩어진 자리에서 날아와 제자리에 박힌다.
-  function rescued({ word, letters, kept }) {
-    const lost = letters.flatMap((ch, i) => (kept[i].size < jamoOf(ch).length ? [i] : []))
-    ui.current.rescue = { id: word.id, lost, start: performance.now() }
+  // 구출하면 가렸던 글자들이 흩어진 자리에서 날아와 제자리에 박힌다.
+  function rescued({ word, letters }) {
+    ui.current.quiz = null
+    ui.current.rescue = { id: word.id, lost: letters.map((_, i) => i), start: performance.now() }
     ui.current.kick()
     // 제자리에 박히면 바로 그 단어에서 나온다. 그 사이 다른 단어를 골랐으면 두고.
     setTimeout(() => ui.current.focus === word.id && ui.current.goal && choose(null), RESCUE_MS)
@@ -152,6 +159,13 @@ export default function Grid({ words }) {
           ctx.globalAlpha = 0.3 * (1 - shown)
           ctx.fillStyle = color
           circle(px, py, 1.5 / z)
+        }
+        // 복습하는 동안에는 그 단어의 글자를 빈 점으로 가린다.
+        if (s.quiz && cell.refs.some(([i]) => placed[i].word.id === s.quiz)) {
+          ctx.globalAlpha = 0.3
+          ctx.fillStyle = color
+          circle(px, py, 1.5 / z)
+          continue
         }
         ctx.globalAlpha = shown
         // 엇갈린 칸은 두 단어 중 하나라도 기억하는 조각이 남는다.
@@ -289,6 +303,17 @@ export default function Grid({ words }) {
       s.view.y += step[1] * GAP
       draw()
     }
+    // 마우스 휠로 늘리고 줄인다. 커서 아래의 점은 그대로 커서 아래에 남는다.
+    function wheel(e) {
+      e.preventDefault()
+      const at = toWorld(e.clientX, e.clientY)
+      s.zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], s.zoom * Math.exp(-e.deltaY * 0.004)))
+      const box = canvas.getBoundingClientRect()
+      s.view = { x: at.x - (e.clientX - box.left - box.width / 2) / s.zoom, y: at.y - (e.clientY - box.top - box.height / 2) / s.zoom }
+      s.pan = null
+      s.mouse = toWorld(e.clientX, e.clientY)
+      draw()
+    }
     const leave = () => {
       s.mouse = null
       draw()
@@ -310,6 +335,7 @@ export default function Grid({ words }) {
     canvas.addEventListener('pointerup', up)
     canvas.addEventListener('pointercancel', cancel)
     canvas.addEventListener('pointerleave', leave)
+    canvas.addEventListener('wheel', wheel, { passive: false })
     window.addEventListener('keydown', key)
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     scheme.addEventListener('change', draw)
@@ -326,6 +352,7 @@ export default function Grid({ words }) {
       canvas.removeEventListener('pointerup', up)
       canvas.removeEventListener('pointercancel', cancel)
       canvas.removeEventListener('pointerleave', leave)
+      canvas.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', key)
     }
   }, [cells, placed])
@@ -350,6 +377,22 @@ export default function Grid({ words }) {
           </li>
         ))}
       </ul>
+      {!selected && (
+        <aside className="review" aria-labelledby="review-title">
+          <h2 id="review-title">복습할 단어 {due.length}</h2>
+          {due.length > 0 ? (
+            <ul>
+              {due.map((p) => (
+                <li key={p.word.id}>
+                  <button className="quiet" onClick={() => choose(p)}>{p.word.meaning}</button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hint">{next < Infinity ? `다음 복습은 ${whenOf(next)}` : '모든 단어가 새겨졌어요'}</p>
+          )}
+        </aside>
+      )}
       {selected && (
         <div className="card" ref={cardRef} key={selected.word.id}>
           <Clue entry={selected} onRescue={rescued} />
@@ -364,10 +407,13 @@ function Clue({ entry, onRescue }) {
   const [message, setMessage] = useState('')
   const [reveal, setReveal] = useState(false)
   const faded = kept.some((k, i) => k.size < jamoOf(letters[i]).length)
+  // 복습할 때(모은 뒤 10분·1일·1주·2주·1달)가 와야 구출할 수 있다.
+  const due = entry.due <= Date.now()
   // 흐려진 단어는 문장 속에서 빈칸으로. 활용형도 가리도록 끝의 '다'는 빼고 찾는다.
-  const stem = (letters.length > 1 && letters.at(-1) === '다' ? letters.slice(0, -1) : letters).join('')
+  // '하다' 말은 '하' 앞까지만 가린다. 서먹했다 → ○○했다
+  const stem = (letters.length > 1 && letters.at(-1) === '다' ? letters.slice(0, -1) : letters).join('').replace(/(.)하$/, '$1')
   const example = word.myExample || word.example
-  const sentence = faded ? example?.replaceAll(stem, '○'.repeat(stem.length)) : example
+  const sentence = faded || due ? example?.replaceAll(stem, '○'.repeat(stem.length)) : example
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -380,8 +426,8 @@ function Clue({ entry, onRescue }) {
       await addRecall(word.id)
       onRescue(entry)
       const saved = { ...word, recalls: [...(word.recalls ?? []), Date.now()] }
-      const left = CARVE_RESCUES - rescueDays(saved)
-      setMessage(carved(saved) ? '구출했어요! 이제 새겨져서 지워지지 않아요.' : `구출했어요. 다른 날 ${left}번 더 구출하면 새겨져요.`)
+      const left = REVIEWS.length - reviewsDone(saved)
+      setMessage(carved(saved) ? '구출했어요! 이제 새겨져서 지워지지 않아요.' : `구출했어요. ${left}번 더 복습하면 새겨져요.`)
     } catch (err) {
       console.error(err)
       setMessage('저장하지 못했어요. 다시 시도해주세요.')
@@ -394,7 +440,8 @@ function Clue({ entry, onRescue }) {
       {entry.carved && !message && <p className="pos">새겨진 단어예요. 이제 지워지지 않아요.</p>}
       <p>{word.meaning}</p>
       {sentence && <p className="example">{sentence}</p>}
-      {faded && (
+      {faded && !due && <p className="pos">아직 복습할 때가 아니에요. {whenOf(entry.due)}에 복습할 단어로 올라와요.</p>}
+      {due && (
         <form onSubmit={handleSubmit}>
           <label>
             <span className="sr-only">무슨 단어일까요?</span>

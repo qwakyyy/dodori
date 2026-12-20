@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compose, fade, jamoOf, layout, retention } from './forget.js'
+import { REVIEWS, compose, dueAt, fade, jamoOf, layout, retention } from './forget.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const START = new Date(2026, 11, 1, 12).getTime()
@@ -68,11 +68,27 @@ test('엇갈리지 않는 단어들은 대각선이 아니라 직사각형으로
   assert.ok(span('x') < 12 && span('y') < 9, `${span('x')}x${span('y')}`)
 })
 
-test('서로 다른 날 세 번 구출하거나 졸업한 단어는 새겨져서 지워지지 않는다', () => {
+test('다섯 번 복습하거나 졸업한 단어는 새겨져서 지워지지 않는다', () => {
   const later = START + 100 * DAY
   const full = (w) => fade(w, later).kept.every((k, i) => k.size === jamoOf([...w.word][i]).length)
-  assert.ok(!full(word('언짢다', { recalls: [START + DAY, START + DAY + 1000] })), '같은 날 구출은 한 번')
-  assert.ok(full(word('언짢다', { recalls: [START + DAY, START + 2 * DAY, START + 3 * DAY] })))
+  assert.ok(!full(word('언짢다', { recalls: [1, 2, 3, 4].map((d) => START + d * DAY) })))
+  assert.ok(full(word('언짢다', { recalls: [1, 2, 3, 4, 5].map((d) => START + d * DAY) })))
   const days = [1, 2, 3].map((d) => ({ text: '', at: START + d * DAY }))
   assert.ok(full(word('언짢다', { uses: days })))
+})
+
+test('일기에서 활용형까지 모은 단어를 찾고, 그 단어가 든 문장을 꺼낸다', async () => {
+  const { wordsIn } = await import('./stages.js')
+  const found = wordsIn('오늘은 비가 왔다. 동생이 늦어서 언짢았다!\n그래도 웃었다.', ['언짢다', '하다', '비', '도처'].map((t) => word(t)))
+  assert.deepEqual(found.map((f) => [f.word.word, f.sentence]), [['언짢다', '동생이 늦어서 언짢았다!']])
+  assert.equal(wordsIn('친구와 서먹했다.', [word('서먹하다')])[0]?.sentence, '친구와 서먹했다.')
+})
+
+test('모은 뒤 10분, 1일, 1주, 2주, 1달에 차례로 복습할 때가 온다', () => {
+  const recalls = []
+  for (const gap of REVIEWS) {
+    assert.equal(dueAt(word('언짢다', { recalls: [...recalls] })), START + gap)
+    recalls.push(START + gap + DAY) // 늦게 복습해도 다음 차례는 모은 때부터
+  }
+  assert.equal(dueAt(word('언짢다', { recalls })), Infinity)
 })
