@@ -16,3 +16,20 @@ export function stageOf(word) {
   if (days > 0) return 'using'
   return word.myExample ? 'taming' : 'collected'
 }
+
+// 글에 들어 있는 모은 단어와 그 단어가 든 문장. 동사·형용사는 끝의 '다'를 빼고 찾아서 활용형도 찾는다(언짢았다).
+// ponytail: 두 글자 미만 줄기는 아무 데나 걸려서 뺀다('하다' → '하'). 오탐이 거슬리면 형태소 분석으로 바꿀 것.
+export function wordsIn(text, words) {
+  const flat = text.replace(/\s/g, '')
+  const sentences = text.split(/(?<=[.!?。…\n])/)
+  return words.flatMap((word) => {
+    const letters = [...word.word.replace(/\s/g, '')]
+    const stem = (letters.length > 1 && letters.at(-1) === '다' ? letters.slice(0, -1) : letters).join('')
+    if (stem.length < 2) return []
+    // '하'는 해·했으로 줄어든다. 서먹하다 → 서먹했다
+    const has = (s) => (stem.endsWith('하') ? ['하', '해', '했'].some((h) => s.includes(stem.slice(0, -1) + h)) : s.includes(stem))
+    if (!has(flat)) return []
+    const sentence = sentences.find((s) => has(s.replace(/\s/g, '')))?.trim() ?? text.trim()
+    return [{ word, sentence }]
+  })
+}

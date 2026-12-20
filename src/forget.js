@@ -39,22 +39,31 @@ export function compose(jamo) {
   return { cho, jung, jong }
 }
 
-// 서로 다른 날 이만큼 구출하면(잊혀가던 단어를 떠올려내면) 새겨진다.
-export const CARVE_RESCUES = 3
-export const rescueDays = (word) => new Set((word.recalls ?? []).map((at) => new Date(at).toDateString())).size
-// 새겨진 단어는 더 지워지지 않는다. 써보기를 졸업해도 새겨진다.
-export const carved = (word) => rescueDays(word) >= CARVE_RESCUES || stageOf(word) === 'graduated'
+const MINUTE = 60 * 1000
+// 복습할 때: 모은 뒤 10분, 1일, 1주, 2주, 1달. 한 번 구출할 때마다 다음 차례로 넘어간다.
+export const REVIEWS = [10 * MINUTE, 1 * DAY, 7 * DAY, 14 * DAY, 30 * DAY]
+export const reviewsDone = (word) => (word.recalls ?? []).length
+// 다섯 번 다 복습하면 새겨져서 더 지워지지 않는다. 써보기를 졸업해도 새겨진다.
+export const carved = (word) => reviewsDone(word) >= REVIEWS.length || stageOf(word) === 'graduated'
 
 // 단어를 만난 때: 모은 날, 실제로 써본 날, 잊혀가다 떠올려낸 날.
 const contactsOf = (word) => [word.createdAt, ...(word.uses ?? []).map((u) => u.at), ...(word.recalls ?? [])]
 
-// 남아 있는 기억(0~1). 서로 다른 날 만날 때마다 기억이 두 배 오래 버틴다.
-export function retention(word, now = Date.now()) {
+// 서로 다른 날 만날 때마다 기억이 두 배 오래 버틴다.
+function memoryOf(word) {
   const contacts = contactsOf(word)
   const days = new Set(contacts.map((at) => new Date(at).toDateString())).size
-  const elapsed = Math.max(0, now - Math.max(...contacts)) / DAY
-  return Math.exp(-elapsed / (STABILITY_DAYS * 2 ** (days - 1)))
+  return { last: Math.max(...contacts), stability: STABILITY_DAYS * 2 ** (days - 1) * DAY }
 }
+
+// 남아 있는 기억(0~1).
+export function retention(word, now = Date.now()) {
+  const { last, stability } = memoryOf(word)
+  return Math.exp(-Math.max(0, now - last) / stability)
+}
+
+// 다음 복습할 때(ms). 늦게 복습해도 다음 차례는 모은 때부터 센다. 새겨진 단어는 복습하지 않는다.
+export const dueAt = (word) => (carved(word) ? Infinity : word.createdAt + REVIEWS[reviewsDone(word)])
 
 function seeded(text) {
   let seed = 0
