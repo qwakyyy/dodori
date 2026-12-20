@@ -26,7 +26,7 @@ export default function Practice({ words, onEdit }) {
       setNotice(
         after === before
           ? `'${word.word}' 기록했어요. 지금까지 ${usedDays(saved)}일 썼어요.`
-          : `'${word.word}' ${STAGES[before].icon} → ${STAGES[after].icon} ${STAGES[after].name} 단계가 됐어요!`,
+          : `'${word.word}'이(가) ${STAGES[after].name} 단계가 됐어요!`,
       )
       form.reset()
     } catch (err) {
@@ -50,9 +50,9 @@ export default function Practice({ words, onEdit }) {
       <div className="notice" role="status">{notice}</div>
       {error && <p className="notice" role="alert">{error}</p>}
 
-      {Object.entries(STAGES).map(([stage, { icon, name, guide }]) => groups[stage] && (
+      {Object.entries(STAGES).map(([stage, { name, guide }]) => groups[stage] && (
         <section key={stage} aria-labelledby={`stage-${stage}`}>
-          <h2 id={`stage-${stage}`}>{icon} {name} {groups[stage].length}</h2>
+          <h2 id={`stage-${stage}`}>{name} {groups[stage].length}</h2>
           <p className="hint">{guide}</p>
           <ul>
             {groups[stage].map((w) => (
