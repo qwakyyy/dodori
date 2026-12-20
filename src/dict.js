@@ -37,3 +37,20 @@ export async function lookup(word, signal) {
     // '배- (배고, 배는데…) → 배다'처럼 품사 없이 기본형만 가리키는 항목은 뜻이 아니다.
     .filter((s) => s.pos || !s.meaning.includes('→'))
 }
+
+// 고른 뜻의 예문 하나. 문장 예문이 없으면 구 예문. 대화 예문은 앞뒤 맥락이 없어서 쓰지 않는다.
+export async function exampleOf(senseId, signal) {
+  const [code, order] = senseId.split('-')
+  const params = new URLSearchParams({ key: KEY, method: 'target_code', q: code })
+  const res = await fetch(`https://krdict.korean.go.kr/api/view?${params}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+  })
+  if (!res.ok) return ''
+  const xml = new DOMParser().parseFromString(await res.text(), 'text/xml')
+  // 상세 응답에는 sense_order가 없어서 순서로 찾는다.
+  const sense = xml.querySelectorAll('sense_info')[order - 1]
+  const examples = [...(sense?.querySelectorAll(':scope > example_info') ?? [])]
+  const pick = (type) => examples.find((e) => text(e, 'type') === type)
+  const found = pick('문장') ?? pick('구')
+  return found ? text(found, 'example') : ''
+}

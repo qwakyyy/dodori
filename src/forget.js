@@ -1,4 +1,6 @@
 // 단어는 마지막으로 만난 뒤 에빙하우스 망각 곡선을 따라 자모가 하나씩 지워진다.
+import { stageOf } from './stages.js'
+
 const DAY = 24 * 60 * 60 * 1000
 // ponytail: 처음 만난 단어가 버티는 날 수. 너무 빨리(늦게) 지워지면 이 값만 고친다.
 export const STABILITY_DAYS = 2
@@ -37,6 +39,12 @@ export function compose(jamo) {
   return { cho, jung, jong }
 }
 
+// 서로 다른 날 이만큼 구출하면(잊혀가던 단어를 떠올려내면) 새겨진다.
+export const CARVE_RESCUES = 3
+export const rescueDays = (word) => new Set((word.recalls ?? []).map((at) => new Date(at).toDateString())).size
+// 새겨진 단어는 더 지워지지 않는다. 써보기를 졸업해도 새겨진다.
+export const carved = (word) => rescueDays(word) >= CARVE_RESCUES || stageOf(word) === 'graduated'
+
 // 단어를 만난 때: 모은 날, 실제로 써본 날, 잊혀가다 떠올려낸 날.
 const contactsOf = (word) => [word.createdAt, ...(word.uses ?? []).map((u) => u.at), ...(word.recalls ?? [])]
 
@@ -65,10 +73,10 @@ export function fade(word, now = Date.now()) {
     const j = Math.floor(random() * (i + 1))
     ;[pieces[i], pieces[j]] = [pieces[j], pieces[i]]
   }
-  const left = retention(word, now)
+  const left = carved(word) ? 1 : retention(word, now)
   const kept = letters.map(() => new Set())
   for (const [i, n] of pieces.slice(Math.round(pieces.length * (1 - left)))) kept[i].add(n)
-  return { kept, retention: left }
+  return { kept, retention: left, carved: carved(word) }
 }
 
 // 따로 놓인 단어들이 모이는 직사각형의 가로:세로(칸). 화면이 넓으니 가로로 길게.

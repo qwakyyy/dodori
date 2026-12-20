@@ -67,3 +67,12 @@ test('엇갈리지 않는 단어들은 대각선이 아니라 직사각형으로
   const span = (k) => Math.max(...all.map((c) => c[k])) - Math.min(...all.map((c) => c[k])) + 1
   assert.ok(span('x') < 12 && span('y') < 9, `${span('x')}x${span('y')}`)
 })
+
+test('서로 다른 날 세 번 구출하거나 졸업한 단어는 새겨져서 지워지지 않는다', () => {
+  const later = START + 100 * DAY
+  const full = (w) => fade(w, later).kept.every((k, i) => k.size === jamoOf([...w.word][i]).length)
+  assert.ok(!full(word('언짢다', { recalls: [START + DAY, START + DAY + 1000] })), '같은 날 구출은 한 번')
+  assert.ok(full(word('언짢다', { recalls: [START + DAY, START + 2 * DAY, START + 3 * DAY] })))
+  const days = [1, 2, 3].map((d) => ({ text: '', at: START + d * DAY }))
+  assert.ok(full(word('언짢다', { uses: days })))
+})

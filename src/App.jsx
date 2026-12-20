@@ -60,7 +60,7 @@ export default function App() {
       </nav>
 
       {/* 탭을 옮겨도 쓰던 내용이 남도록 숨기기만 한다. */}
-      <div hidden={tab !== '#collect'}><Collect words={words} onEdit={setEditing} /></div>
+      <div className="collect" hidden={tab !== '#collect'}><Collect words={words} onEdit={setEditing} /></div>
       <div hidden={tab !== '#practice'}><Practice words={words} onEdit={setEditing} /></div>
       {tab === '#grid' && words && <Grid words={words} />}
 

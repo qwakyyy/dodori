@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { addWord, deleteWord } from './db.js'
-import { lookup } from './dict.js'
+import { exampleOf, lookup } from './dict.js'
 import { formatDate, readForm } from './format.js'
 
 const EMPTY = { meaning: '', pos: '', senseId: null }
@@ -11,6 +11,17 @@ export default function Collect({ words, onEdit }) {
   // senseId가 있으면 사전에서 고른 그대로, 없으면 직접 쓰거나 고친 뜻이다.
   const [entry, setEntry] = useState(EMPTY)
   const [dict, setDict] = useState({ status: 'idle' })
+  // 고른 뜻의 사전 예문. 예문 칸이 비어 있으면 회색으로 보이고 그대로 저장된다.
+  // 지울 필요 없이 직접 쓰기 시작하면 사전 예문 대신 쓴 예문이 저장된다.
+  const [dictExample, setDictExample] = useState('')
+
+  useEffect(() => {
+    setDictExample('')
+    if (!entry.senseId) return
+    const ctrl = new AbortController()
+    exampleOf(entry.senseId, ctrl.signal).then(setDictExample, (err) => ctrl.signal.aborted || console.error(err))
+    return () => ctrl.abort()
+  }, [entry.senseId])
 
   const query = word.trim()
   useEffect(() => {
@@ -61,7 +72,7 @@ export default function Collect({ words, onEdit }) {
       return
     }
     try {
-      await addWord({ ...fields, pos: entry.pos })
+      await addWord({ ...fields, example: fields.example || dictExample, pos: entry.pos })
     } catch (err) {
       console.error(err)
       setError('저장하지 못했어요. 적은 내용은 그대로 있으니 다시 시도해주세요.')
@@ -119,15 +130,15 @@ export default function Collect({ words, onEdit }) {
           뜻{entry.pos && ` [${entry.pos}]`}
           <textarea name="meaning" rows="2" value={entry.meaning} onChange={handleMeaningChange} required placeholder="단어를 적으면 사전에서 가져와요" />
         </label>
+        <label>
+          예문
+          <textarea name="example" rows="2" placeholder={dictExample || '직접 써도 돼요'} />
+        </label>
         <details>
-          <summary>출처 · 예문 (선택)</summary>
+          <summary>출처 (선택)</summary>
           <label>
             어디서 봤나요?
             <input name="source" autoComplete="off" placeholder="책, 영상, 대화…" />
-          </label>
-          <label>
-            예문
-            <textarea name="example" rows="2" />
           </label>
         </details>
         {error && <p role="alert">{error}</p>}
