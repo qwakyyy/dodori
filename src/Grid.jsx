@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addRecall } from './db.js'
-import { compose, fade, jamoOf, layout } from './forget.js'
+import { CARVE_RESCUES, carved, compose, fade, jamoOf, layout, rescueDays } from './forget.js'
 
 const GAP = 48 // 점 사이 간격(px)
 const PAD = 12 // 단어들 바깥으로 더 펼쳐둔 칸 수. 격자가 화면보다 크게 된다.
 const SPREAD_MS = 450 // 고른 단어에서 회색이 번져 화면을 덮는 시간
 const ZOOM = [0.4, 2.5] // 두 손가락으로 줄이고 늘릴 수 있는 배율
+const NEAR = 140 // 마우스에서 이 거리(px) 안의 점이 가까울수록 커진다
+const GROW = 2 // 마우스 바로 아래 점이 커지는 배수(1이면 두 배)
+const RESCUE_MS = 900 // 구출한 단어의 글자가 흩어진 데서 제자리로 날아오는 시간
 const RED = '#e5484d'
 // 격자 글자만 손글씨 느낌의 마포꽃섬(마포구 브랜드 서체)으로 쓴다.
 const fontOf = (size) => `${size}px MapoFlowerIsland, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`
@@ -22,7 +25,7 @@ export default function Grid({ words }) {
   const canvasRef = useRef(null)
   const cardRef = useRef(null)
   // 그리기 상태. view: 화면 가운데에 보이는 격자 위의 점, zoom: 배율, t: 회색이 번진 정도(0~1)
-  const ui = useRef({ view: null, zoom: 1, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
+  const ui = useRef({ view: null, zoom: 1, mouse: null, rescue: null, hover: null, focus: null, t: 0, goal: 0, pan: null, kick() {} })
   const [selectedId, setSelectedId] = useState(null)
 
   const { placed, cells } = useMemo(() => {
@@ -45,6 +48,15 @@ export default function Grid({ words }) {
     }
     s.goal = p ? 1 : 0
     s.kick()
+  }
+
+  // 구출하면 지워졌던 글자들이 흩어진 자리에서 날아와 제자리에 박힌다.
+  function rescued({ word, letters, kept }) {
+    const lost = letters.flatMap((ch, i) => (kept[i].size < jamoOf(ch).length ? [i] : []))
+    ui.current.rescue = { id: word.id, lost, start: performance.now() }
+    ui.current.kick()
+    // 제자리에 박히면 바로 그 단어에서 나온다. 그 사이 다른 단어를 골랐으면 두고.
+    setTimeout(() => ui.current.focus === word.id && ui.current.goal && choose(null), RESCUE_MS)
   }
 
   useEffect(() => {
@@ -91,7 +103,10 @@ export default function Grid({ words }) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.setTransform(dpr * z, 0, 0, dpr * z, (w / 2 - vx * z) * dpr, (h / 2 - vy * z) * dpr)
-      const { color } = getComputedStyle(canvas)
+      // 캔버스의 caret-color에 강조색을 넣어 두고 꺼내 쓴다(light-dark가 풀린 값).
+      const { color, caretColor: accent } = getComputedStyle(canvas)
+      const now = performance.now()
+      const rescue = s.rescue && placed.findIndex((p) => p.word.id === s.rescue.id)
       const circle = (x, y, r) => {
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
@@ -112,7 +127,9 @@ export default function Grid({ words }) {
       ctx.globalAlpha = 0.3
       for (let x = Math.floor((vx - w / 2 / z) / GAP); x <= Math.ceil((vx + w / 2 / z) / GAP); x++) {
         for (let y = Math.floor((vy - h / 2 / z) / GAP); y <= Math.ceil((vy + h / 2 / z) / GAP); y++) {
-          if (!cells.has(`${x},${y}`)) circle(x * GAP, y * GAP, 1.5 / z)
+          if (cells.has(`${x},${y}`)) continue
+          const near = s.mouse ? Math.max(0, 1 - Math.hypot(x * GAP - s.mouse.x, y * GAP - s.mouse.y) * z / NEAR) : 0
+          circle(x * GAP, y * GAP, (1.5 / z) * (1 + GROW * near * near))
         }
       }
 
@@ -144,7 +161,18 @@ export default function Grid({ words }) {
           circle(px, py, 3.5)
           continue
         }
-        ctx.fillStyle = color
+        ctx.fillStyle = cell.refs.some(([p]) => placed[p].carved) ? accent : color
+        // 구출된 글자는 흩어진 자리에서 점점 느려지며 제자리에 멈춘다(easeOutCubic).
+        let [ox, oy] = [0, 0]
+        const ref = rescue >= 0 && cell.refs.find(([p, i]) => p === rescue && s.rescue.lost.includes(i))
+        if (ref) {
+          const t = reduce ? 1 : Math.min(1, (now - s.rescue.start) / RESCUE_MS)
+          const left = (1 - t) ** 3
+          const angle = ref[1] * 2.4 + 1
+          ox = Math.cos(angle) * GAP * 3 * left
+          oy = Math.sin(angle) * GAP * 3 * left
+          ctx.globalAlpha = shown * Math.min(1, t * 3)
+        }
         const glyph = compose(jamoOf(cell.ch).filter((_, n) => kept.has(n)))
         const pieces = typeof glyph === 'string' ? [] : Object.entries(glyph).filter(([, text]) => text)
         const parts = pieces.length > 1
@@ -152,7 +180,7 @@ export default function Grid({ words }) {
           : [[pieces[0]?.[1] ?? glyph, 0, 0, 30]]
         for (const [text, dx, dy, size] of parts) {
           ctx.font = fontOf(size)
-          ctx.fillText(text, px + dx, py + dy)
+          ctx.fillText(text, px + dx + ox, py + dy + oy)
         }
       }
       ctx.globalAlpha = 1
@@ -186,8 +214,9 @@ export default function Grid({ words }) {
         // 다 왔거나 격자 끝에 막혀 더 못 가면 멈춘다.
         if (Math.hypot(s.view.x - before.x, s.view.y - before.y) < 0.3) s.pan = null
       }
+      if (s.rescue && now - s.rescue.start > RESCUE_MS) s.rescue = null
       draw()
-      raf = s.t !== s.goal || s.pan ? requestAnimationFrame(frame) : 0
+      raf = s.t !== s.goal || s.pan || s.rescue ? requestAnimationFrame(frame) : 0
     }
     s.kick = () => {
       if (raf) return
@@ -226,12 +255,11 @@ export default function Grid({ words }) {
         draw()
         return
       }
+      if (e.pointerType === 'mouse') s.mouse = toWorld(e.clientX, e.clientY)
       if (!drag) {
         if (e.pointerType !== 'mouse') return
-        const id = hit(e)?.word.id ?? null
-        if (id === s.hover) return
-        s.hover = id
-        canvas.style.cursor = id ? 'pointer' : ''
+        s.hover = hit(e)?.word.id ?? null
+        canvas.style.cursor = s.hover ? 'pointer' : ''
         draw()
         return
       }
@@ -261,11 +289,17 @@ export default function Grid({ words }) {
       s.view.y += step[1] * GAP
       draw()
     }
+    const leave = () => {
+      s.mouse = null
+      draw()
+    }
     const cancel = (e) => {
       fingers.delete(e.pointerId)
       drag = pinch = null
     }
 
+    // 구출해서 단어가 다시 놓이면 이 효과가 새로 시작되니, 하던 애니메이션을 이어서 돌린다.
+    if (s.rescue) s.kick()
     const resize = new ResizeObserver(draw)
     // 캔버스는 글꼴을 기다리지 않으니 내려받은 뒤 다시 그린다.
     let alive = true
@@ -275,6 +309,7 @@ export default function Grid({ words }) {
     canvas.addEventListener('pointermove', move)
     canvas.addEventListener('pointerup', up)
     canvas.addEventListener('pointercancel', cancel)
+    canvas.addEventListener('pointerleave', leave)
     window.addEventListener('keydown', key)
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     scheme.addEventListener('change', draw)
@@ -290,6 +325,7 @@ export default function Grid({ words }) {
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up)
       canvas.removeEventListener('pointercancel', cancel)
+      canvas.removeEventListener('pointerleave', leave)
       window.removeEventListener('keydown', key)
     }
   }, [cells, placed])
@@ -309,21 +345,22 @@ export default function Grid({ words }) {
         {placed.map((p, i) => (
           <li key={p.word.id}>
             <button onClick={() => choose(p)}>
-              {i + 1}번째 단어, {p.letters.length}글자, {p.retention > 0.99 ? '또렷함' : `${Math.round(p.retention * 100)}% 남음`}
+              {i + 1}번째 단어, {p.letters.length}글자, {p.carved ? '새겨짐' : p.retention > 0.99 ? '또렷함' : `${Math.round(p.retention * 100)}% 남음`}
             </button>
           </li>
         ))}
       </ul>
       {selected && (
         <div className="card" ref={cardRef} key={selected.word.id}>
-          <Clue entry={selected} />
+          <Clue entry={selected} onRescue={rescued} />
         </div>
       )}
     </section>
   )
 }
 
-function Clue({ entry: { word, letters, kept } }) {
+function Clue({ entry, onRescue }) {
+  const { word, letters, kept } = entry
   const [message, setMessage] = useState('')
   const [reveal, setReveal] = useState(false)
   const faded = kept.some((k, i) => k.size < jamoOf(letters[i]).length)
@@ -341,7 +378,10 @@ function Clue({ entry: { word, letters, kept } }) {
     }
     try {
       await addRecall(word.id)
-      setMessage('다시 또렷해졌어요.')
+      onRescue(entry)
+      const saved = { ...word, recalls: [...(word.recalls ?? []), Date.now()] }
+      const left = CARVE_RESCUES - rescueDays(saved)
+      setMessage(carved(saved) ? '구출했어요! 이제 새겨져서 지워지지 않아요.' : `구출했어요. 다른 날 ${left}번 더 구출하면 새겨져요.`)
     } catch (err) {
       console.error(err)
       setMessage('저장하지 못했어요. 다시 시도해주세요.')
@@ -351,6 +391,7 @@ function Clue({ entry: { word, letters, kept } }) {
   return (
     <div>
       {word.pos && <p className="pos">[{word.pos}]</p>}
+      {entry.carved && !message && <p className="pos">새겨진 단어예요. 이제 지워지지 않아요.</p>}
       <p>{word.meaning}</p>
       {sentence && <p className="example">{sentence}</p>}
       {faded && (

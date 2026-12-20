@@ -48,12 +48,12 @@ export default function Account({ words }) {
     <section className="account" aria-label="계정">
       {user ? (
         <p>
-          {user.email}
+          <span className="lead">{user.email}</span>
           <button type="button" className="quiet" onClick={handleSignOut} disabled={busy}>{busy ? '단어 올리는 중…' : '로그아웃'}</button>
         </p>
       ) : (
         <p>
-          로그인하면 기기끼리 단어를 맞춰요.
+          <span className="lead">로그인하면 기기끼리 단어를 맞춰요.</span>
           <button type="button" className="google" onClick={signIn}>구글로 로그인</button>
         </p>
       )}
